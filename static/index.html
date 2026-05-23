@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Control de Almacenes</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="style.css" rel="stylesheet">
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-dark bg-dark px-3 py-2 gap-3 flex-wrap">
+  <span class="navbar-brand fw-bold mb-0">
+    <i class="bi bi-boxes me-1"></i>Control de Almacenes
+  </span>
+  <div class="d-flex align-items-center gap-2 ms-auto flex-wrap">
+    <span class="text-secondary small" id="lblCache"></span>
+    <button class="btn btn-outline-light btn-sm" id="btnRefrescar" onclick="refrescarDatos()">
+      <i class="bi bi-arrow-clockwise me-1"></i>Actualizar EK
+    </button>
+    <button class="btn btn-outline-warning btn-sm" id="btnNavOTs" onclick="mostrarSeccion('ots')">
+      <i class="bi bi-wrench me-1"></i>OTs Fracttal
+    </button>
+    <button class="btn btn-outline-secondary btn-sm" title="Cambiar contraseña"
+            onclick="abrirModalCambiarPwd()">
+      <i class="bi bi-key"></i>
+    </button>
+  </div>
+</nav>
+
+<!-- Contenido -->
+<div class="container-fluid mt-3 px-3">
+
+  <!-- ══ Vista: Lista de Semanas ══════════════════════════════════════════ -->
+  <div id="secLista">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="mb-0 section-heading">
+        <i class="bi bi-calendar-week me-2 text-primary"></i>Semanas de Auditoría
+      </h5>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary btn-sm" onclick="abrirModalTendencias()">
+          <i class="bi bi-graph-up me-1"></i>Tendencias
+        </button>
+        <button class="btn btn-success btn-sm" onclick="abrirModalNuevaSemana()">
+          <i class="bi bi-plus-circle me-1"></i>Nueva Semana
+        </button>
+      </div>
+    </div>
+    <div id="listaSemanas">
+      <div class="text-center py-5 text-muted">
+        <div class="spinner-border spinner-border-sm me-2"></div>Cargando...
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Vista: Detalle de Semana ═════════════════════════════════════════ -->
+  <div id="secDetalle" style="display:none">
+    <!-- Encabezado -->
+    <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+      <button class="btn btn-outline-secondary btn-sm" onclick="volverALista()">
+        <i class="bi bi-arrow-left me-1"></i>Semanas
+      </button>
+      <h5 class="mb-0 section-heading" id="tituloDetalle"></h5>
+      <span class="text-muted small" id="periodoDetalle"></span>
+      <button class="btn btn-link btn-sm text-primary ms-auto p-0" id="btnModificarDetalle" style="display:none">
+        <i class="bi bi-pencil me-1"></i>Modificar almacenes
+      </button>
+      <button class="btn btn-link btn-sm text-danger p-0" id="btnEliminarDetalle">
+        <i class="bi bi-trash3 me-1"></i>Eliminar
+      </button>
+    </div>
+
+    <!-- Filtros de búsqueda -->
+    <div class="bg-white border rounded p-3 mb-3">
+      <div class="d-flex flex-wrap gap-3 align-items-end">
+        <div>
+          <div class="small fw-semibold text-muted mb-1">Tipo</div>
+          <div id="filtDetalleTipo"></div>
+        </div>
+        <div id="filtDetalleAlmCol">
+          <div class="small fw-semibold text-muted mb-1">Almacén</div>
+          <div id="filtDetalleAlm"></div>
+        </div>
+        <div id="filtDetalleCCCol" style="display:none">
+          <div class="small fw-semibold text-muted mb-1">Centro de Costo</div>
+          <div id="filtDetalleCC"></div>
+        </div>
+        <div>
+          <div class="small fw-semibold text-muted mb-1">Categoría</div>
+          <div id="filtDetalleCat"></div>
+        </div>
+        <div class="align-self-end">
+          <button class="btn btn-primary btn-sm" onclick="cargarDetalleActual()">
+            <i class="bi bi-funnel-fill me-1"></i>Mostrar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sección auditoría obras (visible inmediatamente para tipo Obras) -->
+    <div id="secAuditoriaObras" style="display:none" class="mb-3">
+      <div class="bg-white border rounded p-0" style="overflow:hidden">
+        <div class="px-3 py-2 bg-light border-bottom d-flex align-items-center gap-2">
+          <i class="bi bi-clipboard-check text-primary"></i>
+          <span class="fw-semibold small">Datos de Auditoría</span>
+        </div>
+        <div id="tablaAuditoriaObras"></div>
+      </div>
+    </div>
+
+    <!-- Cards resumen (se llenan al dar Mostrar) -->
+    <div class="row g-2 mb-3" id="cardsResumenDetalle"></div>
+
+    <!-- Chart + Tabla de insumos -->
+    <div class="row g-3" id="secInsumos">
+      <div class="col-lg-4">
+        <div class="bg-white rounded border p-3 h-100 d-flex flex-column">
+          <div class="small fw-semibold text-muted mb-2 text-center">Distribución por categoría</div>
+          <div class="flex-grow-1 d-flex align-items-center justify-content-center">
+            <canvas id="chartDetalle" style="max-height:260px"></canvas>
+          </div>
+          <div id="legendaDetalle" class="mt-2"></div>
+        </div>
+      </div>
+      <div class="col-lg-8">
+        <div class="bg-white rounded border p-0" style="overflow:hidden">
+          <div id="tablaDetalleInsumos">
+            <p class="text-muted text-center py-5">
+              <i class="bi bi-arrow-up-circle me-1"></i>Selecciona filtros y da clic en Mostrar.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ Vista: Órdenes de Trabajo Fracttal ══════════════════════════════ -->
+  <div id="secOTs" style="display:none">
+    <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+      <button class="btn btn-outline-secondary btn-sm" onclick="mostrarSeccion('lista')">
+        <i class="bi bi-arrow-left me-1"></i>Auditoría
+      </button>
+      <h5 class="mb-0 section-heading">
+        <i class="bi bi-wrench me-2 text-warning"></i>Órdenes de Trabajo — Fracttal
+      </h5>
+      <div class="ms-auto d-flex gap-2">
+        <button class="btn btn-outline-secondary btn-sm" onclick="cargarOTs(true)">
+          <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+        </button>
+      </div>
+    </div>
+
+    <!-- Vista normal: KPIs + filtros + tabla -->
+    <div id="divOTsFiltros">
+      <div id="kpisOTs" class="row g-2 mb-2">
+        <div class="col-12 text-center text-muted py-3">
+          <div class="spinner-border spinner-border-sm"></div>
+        </div>
+      </div>
+      <div id="kpisEK" class="row g-2 mb-2" style="display:none"></div>
+      <div class="d-flex gap-2 mb-2 align-items-center flex-wrap">
+        <select class="form-select form-select-sm" style="width:auto"
+                id="filtOTEstatus" onchange="cambiarEstadoOTs()">
+          <option value="0" selected>Abiertas + En Proceso</option>
+          <option value="1">Abiertas</option>
+          <option value="2">En Proceso</option>
+          <option value="3">Cerradas</option>
+          <option value="4">Canceladas</option>
+        </select>
+        <div class="d-flex align-items-center gap-1">
+          <input type="date" id="otFechaIni" class="form-control form-control-sm"
+                 style="width:145px" onchange="onOTFechaChange()">
+          <span class="text-muted small">—</span>
+          <input type="date" id="otFechaFin" class="form-control form-control-sm"
+                 style="width:145px" onchange="onOTFechaChange()">
+          <button class="btn btn-primary btn-sm" id="btnBuscarRango"
+                  onclick="buscarOTsRango()" style="display:none">
+            <i class="bi bi-search me-1"></i>Buscar
+          </button>
+          <button class="btn btn-outline-secondary btn-sm" id="btnLimpiarRango"
+                  onclick="limpiarRangoOTs()" style="display:none" title="Quitar filtro de fechas">
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+        <input type="text" class="form-control form-control-sm" style="width:220px"
+               id="buscOT" placeholder="Buscar folio, activo, asignado..."
+               oninput="filtrarOTs()">
+        <span class="text-muted small ms-auto" id="lblOTsPag"></span>
+      </div>
+      <div id="tablaOTs"></div>
+      <div class="d-flex justify-content-center gap-2 mt-2" id="pagOTs"></div>
+    </div>
+
+  </div>
+
+</div><!-- /container -->
+
+
+<!-- ── Modal: Nueva Semana ──────────────────────────────────────────────── -->
+<div class="modal fade" id="modalNuevaSemana" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-plus-circle me-2"></i>Nueva Semana de Auditoría</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Datos de la semana -->
+        <div class="row g-2 mb-3">
+          <div class="col-sm-2">
+            <label class="form-label small">Semana #</label>
+            <input type="number" class="form-control form-control-sm" id="inpNumSemana" min="1" max="53">
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label small">Inicio</label>
+            <input type="date" class="form-control form-control-sm" id="inpFechaIni">
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label small">Fin</label>
+            <input type="date" class="form-control form-control-sm" id="inpFechaFin">
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label small">Usuario</label>
+            <input type="text" class="form-control form-control-sm" id="inpUsuario" value="auditor">
+          </div>
+        </div>
+
+        <div class="alert alert-info py-2 small mb-3">
+          <i class="bi bi-cloud-download me-1"></i>
+          Al guardar se capturarán datos frescos de Enkontrol <strong>solo para los almacenes seleccionados</strong>.
+          Los almacenes de Obra muestran únicamente CCs con presupuesto activo.
+        </div>
+
+        <!-- Selección de almacenes por categoría -->
+        <div class="row g-3">
+
+          <!-- General -->
+          <div class="col-md-4">
+            <div class="border rounded p-3 h-100">
+              <div class="fw-semibold small text-primary mb-2">
+                <i class="bi bi-building me-1"></i>Almacén General
+              </div>
+              <div class="form-check">
+                <input class="form-check-input chk-sel-alm" type="checkbox" id="chkAlm1" value="1" checked>
+                <label class="form-check-label small" for="chkAlm1">[1] Almacén General</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Maquinaria -->
+          <div class="col-md-4">
+            <div class="border rounded p-3 h-100">
+              <div class="fw-semibold small text-success mb-2">
+                <i class="bi bi-gear me-1"></i>Maquinaria / Refacciones
+              </div>
+              <div class="form-check">
+                <input class="form-check-input chk-sel-alm" type="checkbox" value="200" checked>
+                <label class="form-check-label small">[200] Maquinaria</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input chk-sel-alm" type="checkbox" value="368" checked>
+                <label class="form-check-label small">[368] Almacén Nuevo Maquinaria</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input chk-sel-alm" type="checkbox" value="378" checked>
+                <label class="form-check-label small">[378] Almacén Taller Pip Sur</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Obras -->
+          <div class="col-md-4">
+            <div class="border rounded p-3 h-100 d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="fw-semibold small text-warning">
+                  <i class="bi bi-hammer me-1"></i>Almacenes de Obra
+                </div>
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" id="chkObrasAll"
+                         onchange="toggleObrasAll(this.checked)">
+                  <label class="form-check-label small" for="chkObrasAll">Todos</label>
+                </div>
+              </div>
+              <input type="text" class="form-control form-control-sm mb-2"
+                     id="buscadorObrasModal"
+                     placeholder="Buscar obra..." oninput="filtrarObrasModal(this.value)">
+              <div id="listaObrasModal" class="flex-grow-1" style="max-height:200px;overflow-y:auto">
+                <div class="text-muted small text-center py-3">
+                  <i class="bi bi-info-circle me-1"></i>
+                  Actualiza datos de EK para ver las obras disponibles.
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /row -->
+
+        <div class="text-danger small mt-2" id="errModalNuevaSemana" style="display:none"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-success btn-sm" id="btnCrearSemana" onclick="confirmarNuevaSemana()">
+          <i class="bi bi-cloud-download me-1"></i>Capturar y crear semana
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── Modal: Modificar Semana ──────────────────────────────────────────── -->
+<div class="modal fade" id="modalModificarSemana" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title"><i class="bi bi-pencil me-2"></i>Modificar Semana</h5>
+          <div class="text-muted small" id="modSemanaInfo"></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-warning py-2 small mb-3">
+          <i class="bi bi-exclamation-triangle me-1"></i>
+          Se recapturarán datos de Enkontrol para los almacenes seleccionados.
+          <strong>Los datos anteriores de esta semana serán reemplazados.</strong>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <div class="border rounded p-3 h-100">
+              <div class="fw-semibold small text-primary mb-2">
+                <i class="bi bi-building me-1"></i>Almacén General
+              </div>
+              <div class="form-check">
+                <input class="form-check-input chk-mod-alm" type="checkbox" id="chkModAlm1" value="1">
+                <label class="form-check-label small" for="chkModAlm1">[1] Almacén General</label>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="border rounded p-3 h-100">
+              <div class="fw-semibold small text-success mb-2">
+                <i class="bi bi-gear me-1"></i>Maquinaria / Refacciones
+              </div>
+              <div class="form-check">
+                <input class="form-check-input chk-mod-alm" type="checkbox" value="200" id="chkModAlm200">
+                <label class="form-check-label small" for="chkModAlm200">[200] Maquinaria</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input chk-mod-alm" type="checkbox" value="368" id="chkModAlm368">
+                <label class="form-check-label small" for="chkModAlm368">[368] Almacén Nuevo Maquinaria</label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input chk-mod-alm" type="checkbox" value="378" id="chkModAlm378">
+                <label class="form-check-label small" for="chkModAlm378">[378] Almacén Taller Pip Sur</label>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="border rounded p-3 h-100 d-flex flex-column">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div class="fw-semibold small text-warning">
+                  <i class="bi bi-hammer me-1"></i>Almacenes de Obra
+                </div>
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" id="chkObrasAllMod"
+                         onchange="toggleObrasAllMod(this.checked)">
+                  <label class="form-check-label small" for="chkObrasAllMod">Todos</label>
+                </div>
+              </div>
+              <input type="text" class="form-control form-control-sm mb-2" id="buscadorObrasModalMod"
+                     placeholder="Buscar obra..." oninput="filtrarObrasModalMod(this.value)">
+              <div id="listaObrasModalMod" class="flex-grow-1" style="max-height:200px;overflow-y:auto">
+                <div class="text-muted small text-center py-3">
+                  <div class="spinner-border spinner-border-sm"></div> Cargando…
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="text-danger small mt-2" id="errModalModSemana" style="display:none"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-warning btn-sm" id="btnRecalcularSemana" onclick="confirmarModificarSemana()">
+          <i class="bi bi-arrow-clockwise me-1"></i>Recalcular semana
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── Modal: Eliminar Semana ───────────────────────────────────────────── -->
+<div class="modal fade" id="modalEliminar" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title text-danger mb-0"><i class="bi bi-trash3 me-2"></i>Eliminar semana</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small mb-3" id="eliminarMsg"></p>
+        <label class="form-label small">Contraseña</label>
+        <input type="password" class="form-control form-control-sm" id="inpEliminarPwd"
+               placeholder="••••" onkeydown="if(event.key==='Enter')confirmarEliminar()">
+        <div class="text-danger small mt-1" id="eliminarError" style="display:none"></div>
+      </div>
+      <div class="modal-footer py-2">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-danger btn-sm" id="btnConfirmarEliminar" onclick="confirmarEliminar()">
+          <i class="bi bi-trash3 me-1"></i>Eliminar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── Modal: Cambiar Contraseña ────────────────────────────────────────── -->
+<div class="modal fade" id="modalCambiarPwd" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title mb-0"><i class="bi bi-key me-2"></i>Cambiar contraseña</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-2">
+          <label class="form-label small">Contraseña actual</label>
+          <input type="password" class="form-control form-control-sm" id="inpPwdActual" placeholder="••••">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small">Nueva contraseña</label>
+          <input type="password" class="form-control form-control-sm" id="inpPwdNueva" placeholder="••••">
+        </div>
+        <div class="mb-0">
+          <label class="form-label small">Confirmar nueva</label>
+          <input type="password" class="form-control form-control-sm" id="inpPwdConfirm" placeholder="••••">
+        </div>
+        <div class="text-danger small mt-1" id="cambiarPwdError" style="display:none"></div>
+      </div>
+      <div class="modal-footer py-2">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-primary btn-sm" onclick="confirmarCambiarPwd()">
+          <i class="bi bi-check-circle me-1"></i>Guardar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── Modal: Resumen Semana ─────────────────────────────────────────────── -->
+<div class="modal fade" id="modalResumenSemana" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <div>
+          <h5 class="modal-title mb-0 fw-bold" id="resumenSemTitulo"></h5>
+          <div class="text-muted small" id="resumenSemPeriodo"></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0" id="resumenSemBody"></div>
+      <div class="modal-footer py-2">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+        <button class="btn btn-primary btn-sm" id="btnResumenDetalle">
+          <i class="bi bi-eye me-1"></i>Ver detalle completo
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── Modal: Tendencias ─────────────────────────────────────────────────── -->
+<div class="modal fade" id="modalTendencias" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h5 class="modal-title mb-0"><i class="bi bi-graph-up me-2 text-primary"></i>Tendencias de Inventario</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="d-flex align-items-center gap-2 mb-3 flex-wrap">
+          <span class="small fw-semibold text-muted">Semanas:</span>
+          <div id="tendSemanasSel" class="d-flex flex-wrap gap-1"></div>
+          <button class="btn btn-link btn-sm p-0 ms-1" onclick="tendToggleAll(true)">Todas</button>
+          <span class="text-muted small">·</span>
+          <button class="btn btn-link btn-sm p-0" onclick="tendToggleAll(false)">Ninguna</button>
+        </div>
+        <ul class="nav nav-tabs mb-3">
+          <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tendTabChart">Gráfica</a></li>
+          <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tendTabTabla">Tabla comparativa</a></li>
+        </ul>
+        <div class="tab-content">
+          <div class="tab-pane fade show active" id="tendTabChart">
+            <div id="tendChartOpciones" class="mb-2"></div>
+            <div id="tendLeyenda" class="mb-3 px-1" style="font-size:.74rem;line-height:1.8"></div>
+            <div style="position:relative;height:300px">
+              <canvas id="chartTendencias"></canvas>
+            </div>
+          </div>
+          <div class="tab-pane fade" id="tendTabTabla">
+            <div id="tendTablaContenido" style="overflow-x:auto"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Top 20 Insumos ────────────────────────────────────────────── -->
+<div class="modal fade" id="modalTop20" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title mb-0"><i class="bi bi-list-ol me-1"></i>Top 20 · <span id="top20Titulo"></span></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-3">
+        <div class="row g-3">
+          <div class="col-lg-5">
+            <canvas id="chartTop20" style="max-height:420px"></canvas>
+          </div>
+          <div class="col-lg-7">
+            <div id="tablaTop20" style="max-height:420px;overflow-y:auto"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── Modal Movimientos ─────────────────────────────────────────────────── -->
+<div class="modal fade" id="modalMovimientos" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header py-2 border-bottom">
+        <div class="d-flex align-items-center gap-2 flex-grow-1">
+          <i class="bi bi-bar-chart-steps text-secondary fs-5"></i>
+          <h6 class="modal-title fw-bold mb-0">Movimientos por Tipo</h6>
+          <span class="text-muted small" id="movAlmLabel"></span>
+        </div>
+        <div class="d-flex align-items-center gap-2 me-2">
+          <select class="form-select form-select-sm" id="selMovMes" style="width:130px" onchange="cargarMovimientos()"></select>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-3" id="movModalBody">
+        <div class="text-center text-muted py-4"><div class="spinner-border spinner-border-sm"></div> Cargando…</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal Detalle de Movimiento ──────────────────────────────────────────── -->
+<div class="modal fade" id="modalMovDetalle" tabindex="-1" style="z-index:1060">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <div>
+          <h6 class="modal-title fw-bold mb-0" id="movDetalleTitulo"></h6>
+          <small class="text-muted" id="movDetalleSubtitulo"></small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0" id="movDetalleBody">
+        <div class="text-center text-muted py-4"><div class="spinner-border spinner-border-sm"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Modal: Detalle OT ────────────────────────────────────────────────── -->
+<div class="modal fade" id="modalOTDetalle" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title fw-bold mb-0" id="otDetalleTitulo"></h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0" id="otDetalleBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Spinner overlay ───────────────────────────────────────────────────── -->
+<div id="overlayRefrescar" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:16px">
+  <div class="spinner-border text-light" style="width:3.5rem;height:3.5rem"></div>
+  <div class="text-white fw-semibold fs-5" id="overlayMsg">Actualizando datos desde Enkontrol…</div>
+  <div class="text-white-50 small">Esto puede tomar hasta 30 segundos</div>
+</div>
+
+<!-- ── Spinner captura ───────────────────────────────────────────────────── -->
+<div id="overlayCaptura" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:16px">
+  <div class="spinner-border text-light" style="width:3.5rem;height:3.5rem"></div>
+  <div class="text-white fw-semibold fs-5">Capturando datos de Enkontrol…</div>
+  <div class="text-white-50 small">Consultando inventario, movimientos y clasificando insumos…</div>
+</div>
+
+<!-- ── Toast ─────────────────────────────────────────────────────────────── -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index:9990">
+  <div id="toastMsg" class="toast text-white border-0" role="alert">
+    <div class="d-flex">
+      <div class="toast-body fw-semibold" id="toastBody"></div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="app.js?v=31"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Archivos compilados de Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.pyc
+
+# Logs
+*.log
+
+# Entorno virtual / dependencias compiladas
+*.egg-info/
+*.dist-info/
+*.egg
+
+# Sistema operativo
+Thumbs.db
+.DS_Store
+desktop.ini
